@@ -195,6 +195,8 @@ class HTTPTests(unittest.TestCase):
                 elif self.path == "/later":
                     status, body = 429, b"limited"
                     headers["Retry-After"] = "120"
+                elif self.path == "/unknown-encoding":
+                    body = b'<?xml version="1.0" encoding="x-unknown"?><rss/>'
                 elif self.path == "/bad":
                     body = b"<html><body>Not a feed</body></html>"
                 self.send_response(status)
@@ -256,6 +258,15 @@ class HTTPTests(unittest.TestCase):
         self.assertEqual([source["ok"] for source in report["sources"]], [False, True])
         self.assertTrue(any(item["title"] == "Without a date" for item in report["items"]))
         self.assertIn("bad", markdown(report))
+
+    def test_unknown_xml_encoding_does_not_abort_other_sources(self):
+        sources = [{"name": "broken", "kind": "rss", "url": self.base + "/unknown-encoding"},
+                   {"name": "good", "kind": "rss", "url": self.base + "/good"}]
+        with contextlib.redirect_stderr(io.StringIO()):
+            report = collect(sources, 72, self.store, self.client)
+        self.assertEqual([source["ok"] for source in report["sources"]], [False, True])
+        self.assertIn("x-unknown", report["sources"][0]["error"])
+        self.assertTrue(self.store.search("GPU"))
 
     def test_truncated_chunked_response_does_not_abort_other_sources(self):
         sources = [{"name": "broken", "kind": "rss", "url": self.base + "/truncated"},
