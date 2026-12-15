@@ -82,20 +82,32 @@ def child_text(element, names):
     return ""
 
 
-def parse_xml(body):
+def parse_xml(body, base_url):
     root = ET.fromstring(body)
     if root.tag.rsplit("}", 1)[-1] not in {"rss", "feed", "RDF"}:
         raise ValueError("响应不是 RSS、Atom 或 RDF 订阅源")
+    # XML Base is inherited; a link can override both its feed and entry bases.
+    bases = {root: urljoin(base_url, root.get("{http://www.w3.org/XML/1998/namespace}base", ""))}
+    for parent in root.iter():
+        for child in parent:
+            bases[child] = urljoin(bases[parent], child.get("{http://www.w3.org/XML/1998/namespace}base", ""))
     rows = []
     for entry in root.iter():
         if entry.tag.rsplit("}", 1)[-1] not in {"item", "entry"}:
             continue
-        link = child_text(entry, ["link"])
-        if not link:
-            link = next((child.get("href", "") for child in entry
-                         if child.tag.rsplit("}", 1)[-1] == "link"
-                         and child.get("rel", "alternate") == "alternate"), "")
-        link = link or entry.get("{http://www.w3.org/1999/02/22-rdf-syntax-ns#}about", "")
+        link = ""
+        for child in entry:
+            if child.tag.rsplit("}", 1)[-1] != "link":
+                continue
+            value = "".join(child.itertext()).strip()
+            if not value and child.get("rel", "alternate") == "alternate":
+                value = child.get("href", "")
+            if value:
+                link = urljoin(bases[child], value)
+                break
+        about = entry.get("{http://www.w3.org/1999/02/22-rdf-syntax-ns#}about", "")
+        if not link and about:
+            link = urljoin(bases[entry], about)
         rows.append({
             "title": child_text(entry, ["title"]),
             "url": link,
@@ -156,7 +168,7 @@ def news_url(source, hours):
 
 
 def parse_items(body, source, base_url, now, hours):
-    raw = parse_json(body, source) if source["kind"] == "json" else parse_xml(body)
+    raw = parse_json(body, source) if source["kind"] == "json" else parse_xml(body, base_url)
     items = {}
     cutoff = now - timedelta(hours=hours)
     for row in raw:
