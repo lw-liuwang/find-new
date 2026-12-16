@@ -43,6 +43,47 @@ class FeedTests(unittest.TestCase):
         self.assertEqual(row["published"], "2026-11-08T08:00:00+00:00")
         self.assertEqual(row["description"], "Faster inference.")
 
+    def test_atom_resolves_inherited_xml_bases_and_preserves_absolute_links(self):
+        rows = self.parse("atom-base.xml")
+        self.assertEqual([row["url"] for row in rows], [
+            "https://example.com/releases/v1",
+            "https://example.com/projects/v2",
+            "https://example.com/projects/docs/v3",
+            "https://other.example.org/v4",
+        ])
+
+    def test_atom_relative_xml_base_uses_the_feed_url(self):
+        body = b'''<feed xmlns="http://www.w3.org/2005/Atom" xml:base="../articles/">
+          <entry><title>Relative base</title><link href="new" /></entry>
+        </feed>'''
+        row, = parse_items(body, {"name": "test", "kind": "rss"},
+                           "https://example.com/feeds/updates.atom", NOW, 72)
+        self.assertEqual(row["url"], "https://example.com/articles/new")
+
+    def test_xml_bases_apply_to_rss_links_and_rdf_about(self):
+        bodies = [
+            b'''<rss xml:base="https://example.com/news/">
+              <channel><item><title>RSS</title><link>new</link></item></channel>
+            </rss>''',
+            b'''<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+                         xml:base="https://example.com/news/">
+              <item rdf:about="new"><title>RDF</title></item>
+            </rdf:RDF>''',
+        ]
+        for body in bodies:
+            with self.subTest(body=body):
+                row, = parse_items(body, {"name": "test", "kind": "rss"},
+                                   "https://example.com/feed", NOW, 72)
+                self.assertEqual(row["url"], "https://example.com/news/new")
+
+    def test_xml_base_does_not_supply_a_missing_article_link(self):
+        body = b'''<feed xmlns="http://www.w3.org/2005/Atom"
+                         xml:base="https://example.com/news/">
+          <entry><title>No link</title></entry>
+        </feed>'''
+        self.assertEqual(parse_items(body, {"name": "test", "kind": "rss"},
+                                     "https://example.com/feed", NOW, 72), [])
+
     def test_arxiv_rdf_namespaces_and_fallback_link(self):
         row, = self.parse("rdf.xml")
         self.assertEqual(row["url"], "https://arxiv.org/abs/2611.00001")

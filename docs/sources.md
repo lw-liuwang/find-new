@@ -53,7 +53,7 @@ python3 -m find_new search 'GPU kernel OR TPU' --days 7 --language en-US --regio
 }
 ```
 
-解析器读取标题、文章链接、描述和发布时间。Atom 优先使用 `published` 日期和文章的 `alternate` 链接，相对链接按订阅地址解析。
+解析器读取标题、文章链接、描述和发布时间。Atom 优先使用 `published` 日期和文章的 `alternate` 链接。相对链接按所在元素继承的 `xml:base` 解析；未声明时使用订阅地址。`xml:base` 本身也可相对于上级元素或订阅地址。
 
 ## JSON API
 
