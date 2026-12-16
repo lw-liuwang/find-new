@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom" xml:base="https://example.com/releases/">
+  <title>Release notes</title>
+  <entry>
+    <title>Feed base</title>
+    <link href="v1" />
+  </entry>
+  <entry xml:base="../projects/">
+    <title>Entry base</title>
+    <link rel="self" href="entry.atom" />
+    <link rel="alternate" href="v2" />
+  </entry>
+  <entry xml:base="../projects/">
+    <title>Link base</title>
+    <link xml:base="docs/" href="v3" />
+  </entry>
+  <entry xml:base="../projects/">
+    <title>Absolute link</title>
+    <link href="https://other.example.org/v4" />
+  </entry>
+</feed>
