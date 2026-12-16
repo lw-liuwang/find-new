@@ -83,7 +83,10 @@ def child_text(element, names):
 
 
 def parse_xml(body, base_url):
-    root = ET.fromstring(body)
+    try:
+        root = ET.fromstring(body)
+    except LookupError as error:
+        raise ValueError(str(error)) from error
     if root.tag.rsplit("}", 1)[-1] not in {"rss", "feed", "RDF"}:
         raise ValueError("响应不是 RSS、Atom 或 RDF 订阅源")
     # XML Base is inherited; a link can override both its feed and entry bases.
